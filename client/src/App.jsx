@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
 import LiveMap from './components/LiveMap';
+import DispatcherPage from './pages/DispatcherPage';
 
 function PlaceholderPage({ title, subtitle }) {
   return (
@@ -26,7 +27,7 @@ function App() {
       <Routes>
         <Route path="/" element={<PlaceholderPage title="Emergency Request & Live Tracker" subtitle="Member 1 (Incidents + Caller UI)" />} />
         <Route path="/login" element={<PlaceholderPage title="Staff Login" subtitle="Member 3 (Staff-Only Auth & RBAC)" />} />
-        <Route path="/dispatcher" element={<PlaceholderPage title="Dispatcher Control Room" subtitle="Member 6 (Dispatch Logs + Control Room)" />} />
+        <Route path="/dispatcher" element={<DispatcherPage />} />
         <Route path="/crew" element={<PlaceholderPage title="Ambulance Crew Dashboard" subtitle="Member 2 (Ambulances) & Member 5 (Patient Vitals)" />} />
         <Route path="/hospital" element={<PlaceholderPage title="Hospital Staff Portal (ETU)" subtitle="Member 4 (Hospitals) & Member 5 (Handover Vitals)" />} />
         <Route path="/admin" element={<PlaceholderPage title="Admin Dashboard" subtitle="Fleet, Crew & Hospital Management" />} />

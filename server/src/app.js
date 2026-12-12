@@ -21,6 +21,9 @@ app.get('/api/health', (_req, res) => {
 // app.use('/api/crew', crewRoutes);
 // app.use('/api/hospitals', hospitalRoutes);
 // app.use('/api/patient-records', patientRecordRoutes);
+
 // app.use('/api/dispatch-logs', dispatchLogRoutes);
+const dispatchLogRoutes = require('./modules/dispatchLogs/dispatchLog.routes');
+app.use('/api/dispatch-logs', dispatchLogRoutes);
 
 module.exports = app;
