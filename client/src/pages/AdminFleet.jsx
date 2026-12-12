@@ -10,6 +10,7 @@ export default function AdminFleet() {
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState('');
 
+  // Used after create / update / delete to refresh the table
   const load = useCallback(async () => {
     try {
       const res = await api.get('/api/ambulances', asRole('admin'));
@@ -19,7 +20,21 @@ export default function AdminFleet() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  // Initial load (setState happens inside promise callbacks, not directly in the effect)
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get('/api/ambulances', asRole('admin'))
+      .then((res) => {
+        if (!cancelled) setAmbulances(res.data);
+      })
+      .catch(() => {
+        if (!cancelled) setError('Could not load ambulances');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const updateSupply = (index, field, value) => {
     const supplies = form.medicalSupplies.map((s, i) =>
@@ -87,23 +102,53 @@ export default function AdminFleet() {
           required
         />{' '}
         <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
-          {STATUSES.map((s) => <option key={s}>{s}</option>)}
+          {STATUSES.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
         </select>
 
         <h4>Medical supplies</h4>
         {form.medicalSupplies.map((s, i) => (
           <div key={i} style={{ marginBottom: 4 }}>
-            <input placeholder="Name" value={s.name} onChange={(e) => updateSupply(i, 'name', e.target.value)} required />{' '}
-            <input type="number" min="0" style={{ width: 70 }} value={s.quantity} onChange={(e) => updateSupply(i, 'quantity', e.target.value)} />{' '}
-            <input placeholder="Unit" style={{ width: 70 }} value={s.unit} onChange={(e) => updateSupply(i, 'unit', e.target.value)} />{' '}
-            <button type="button" onClick={() => removeSupply(i)}>x</button>
+            <input
+              placeholder="Name"
+              value={s.name}
+              onChange={(e) => updateSupply(i, 'name', e.target.value)}
+              required
+            />{' '}
+            <input
+              type="number"
+              min="0"
+              style={{ width: 70 }}
+              value={s.quantity}
+              onChange={(e) => updateSupply(i, 'quantity', e.target.value)}
+            />{' '}
+            <input
+              placeholder="Unit"
+              style={{ width: 70 }}
+              value={s.unit}
+              onChange={(e) => updateSupply(i, 'unit', e.target.value)}
+            />{' '}
+            <button type="button" onClick={() => removeSupply(i)}>
+              x
+            </button>
           </div>
         ))}
-        <button type="button" onClick={addSupply}>+ Add supply</button>
+        <button type="button" onClick={addSupply}>
+          + Add supply
+        </button>
         <div style={{ marginTop: 8 }}>
           <button type="submit">{editingId ? 'Update' : 'Create'}</button>{' '}
           {editingId && (
-            <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm); }}>Cancel</button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingId(null);
+                setForm(emptyForm);
+              }}
+            >
+              Cancel
+            </button>
           )}
         </div>
       </form>
@@ -111,7 +156,11 @@ export default function AdminFleet() {
       <table border="1" cellPadding="6" style={{ borderCollapse: 'collapse', width: '100%' }}>
         <thead>
           <tr>
-            <th>Vehicle</th><th>Status</th><th>Traffic</th><th>Supplies</th><th>Actions</th>
+            <th>Vehicle</th>
+            <th>Status</th>
+            <th>Traffic</th>
+            <th>Supplies</th>
+            <th>Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -120,7 +169,9 @@ export default function AdminFleet() {
               <td>{a.vehicleNumber}</td>
               <td>{a.status}</td>
               <td>{a.isTrafficDelayed ? 'Delayed' : 'Clear'}</td>
-              <td>{(a.medicalSupplies || []).map((s) => `${s.name} x${s.quantity}`).join(', ') || '-'}</td>
+              <td>
+                {(a.medicalSupplies || []).map((s) => `${s.name} x${s.quantity}`).join(', ') || '-'}
+              </td>
               <td>
                 <button onClick={() => startEdit(a)}>Edit</button>{' '}
                 <button onClick={() => remove(a._id)}>Delete</button>
@@ -128,7 +179,9 @@ export default function AdminFleet() {
             </tr>
           ))}
           {ambulances.length === 0 && (
-            <tr><td colSpan="5">No ambulances yet</td></tr>
+            <tr>
+              <td colSpan="5">No ambulances yet</td>
+            </tr>
           )}
         </tbody>
       </table>
