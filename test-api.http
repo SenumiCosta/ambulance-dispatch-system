@@ -1,0 +1,36 @@
+### Health
+GET http://localhost:5000/api/health
+
+### No role header -> 401
+GET http://localhost:5000/api/ambulances
+
+### Create ambulance 1 (admin)
+POST http://localhost:5000/api/ambulances
+Content-Type: application/json
+x-mock-role: admin
+
+{
+  "vehicleNumber": "WP-NA-1990",
+  "medicalSupplies": [
+    { "name": "Oxygen Cylinder", "quantity": 2, "unit": "pcs" },
+    { "name": "Defibrillator", "quantity": 1, "unit": "pcs" }
+  ]
+}
+
+### Create ambulance 2 (admin)
+POST http://localhost:5000/api/ambulances
+Content-Type: application/json
+x-mock-role: admin
+
+{ "vehicleNumber": "WP-NA-2024" }
+
+### List (dispatcher)
+GET http://localhost:5000/api/ambulances
+x-mock-role: dispatcher
+
+### Crew tries to create -> 403
+POST http://localhost:5000/api/ambulances
+Content-Type: application/json
+x-mock-role: crew
+
+{ "vehicleNumber": "WP-NA-0001" }

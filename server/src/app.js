@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const ambulanceRoutes = require('./modules/ambulances/ambulance.routes');
 
 const app = express();
 
@@ -17,7 +18,7 @@ app.get('/api/health', (_req, res) => {
 
 // TODO: Module routes will be mounted here by each team member
 // app.use('/api/incidents', incidentRoutes);
-// app.use('/api/ambulances', ambulanceRoutes);
+app.use('/api/ambulances', ambulanceRoutes);
 // app.use('/api/crew', crewRoutes);
 // app.use('/api/hospitals', hospitalRoutes);
 // app.use('/api/patient-records', patientRecordRoutes);
