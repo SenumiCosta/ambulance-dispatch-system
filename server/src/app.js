@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const ambulanceRoutes = require('./modules/ambulances/ambulance.routes');
+const hospitalRoutes = require('./modules/hospitals/hospital.routes');
 
 const app = express();
 
@@ -20,7 +21,7 @@ app.get('/api/health', (_req, res) => {
 // app.use('/api/incidents', incidentRoutes);
 app.use('/api/ambulances', ambulanceRoutes);
 // app.use('/api/crew', crewRoutes);
-// app.use('/api/hospitals', hospitalRoutes);
+app.use('/api/hospitals', hospitalRoutes);
 // app.use('/api/patient-records', patientRecordRoutes);
 
 // app.use('/api/dispatch-logs', dispatchLogRoutes);
