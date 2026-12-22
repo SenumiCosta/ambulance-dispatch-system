@@ -32,9 +32,9 @@ function CallerHeader({ page }) {
         </Link>
       )}
 
-      <a className="ch-btn ch-call" href="tel:1990">
+      <a className="ch-btn ch-call" href="tel:1990" aria-label={t.hotlineCall}>
         <Icon name="phone" />
-        {t.hotlineCall}
+        <span className="ch-call-word">{t.callWord}</span> 1990
       </a>
     </header>
   );

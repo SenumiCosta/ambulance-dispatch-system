@@ -8,6 +8,7 @@ const TEXT = {
   navTrackShort: 'Track',
   navRequestShort: 'Request',
   hotlineCall: 'Call 1990',
+  callWord: 'Call',
   staffAsk: 'Hospital or control room staff?',
   staffLogin: 'Staff login',
 

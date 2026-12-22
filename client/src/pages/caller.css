@@ -242,6 +242,18 @@
   }
 }
 
+/* The smallest phones: buttons without icons and the hotline as just the number */
+@media (max-width: 374px) {
+  .ch-btn:not(.ch-call) svg,
+  .ch-call-word {
+    display: none;
+  }
+
+  .ch-brand b {
+    font-size: 14px;
+  }
+}
+
 /* ---------- Shared pieces ---------- */
 
 .caller-btn {
