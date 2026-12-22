@@ -2,6 +2,7 @@ const express = require('express');
 const {
   getAllLogs,
   getDispatchStats,
+  suggestNearestAmbulance,
   getLogById,
   assignAmbulance,
   reassignAmbulance,
@@ -13,6 +14,7 @@ const router = express.Router();
 
 router.get('/', getAllLogs);
 router.get('/stats', getDispatchStats);
+router.post('/nearest', suggestNearestAmbulance);
 router.get('/:id', getLogById);
 router.post('/assign', assignAmbulance);
 router.post('/reassign', reassignAmbulance);
