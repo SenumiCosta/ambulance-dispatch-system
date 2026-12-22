@@ -1,7 +1,9 @@
 const DispatchLog = require('./dispatchLog.model');
+const Ambulance = require('../ambulances/ambulance.model');
+const Incident = require('../incidents/incident.model');
+const { findNearestAvailableAmbulance } = require('./haversine');
 const { getIO } = require('../../config/socket');
 
-// Helper: safely emit Socket.io events without crashing during HTTP-only Jest tests
 const emitToRooms = (rooms, eventName, payload) => {
   try {
     const io = getIO();
@@ -49,6 +51,27 @@ const getDispatchStats = async (_req, res) => {
   }
 };
 
+// POST /api/dispatch-logs/nearest
+const suggestNearestAmbulance = async (req, res) => {
+  try {
+    const { lat, lng } = req.body;
+    if (typeof lat !== 'number' || typeof lng !== 'number') {
+      return res.status(400).json({ message: 'Numeric lat and lng are required' });
+    }
+
+    const availableAmbulances = await Ambulance.find({ status: 'Available' });
+    const nearest = findNearestAvailableAmbulance({ lat, lng }, availableAmbulances);
+
+    if (!nearest) {
+      return res.status(404).json({ message: 'No available ambulances found' });
+    }
+
+    return res.status(200).json(nearest);
+  } catch (err) {
+    return res.status(500).json({ message: 'Failed to find nearest ambulance', error: err.message });
+  }
+};
+
 // GET /api/dispatch-logs/:id
 const getLogById = async (req, res) => {
   try {
@@ -81,10 +104,23 @@ const assignAmbulance = async (req, res) => {
       reason: reason || 'Nearest available unit',
     });
 
+    // Sync Ambulance and Incident statuses in MongoDB
+    await Ambulance.findByIdAndUpdate(ambulance, {
+      status: 'Dispatched',
+      isTrafficDelayed: false,
+    });
+    const updatedIncident = await Incident.findByIdAndUpdate(
+      incident,
+      { status: 'Assigned', assignedAmbulance: ambulance },
+      { new: true }
+    );
+
+    const resolvedCode = trackingCode || updatedIncident?.trackingCode || null;
+
     emitToRooms(
-      ['dispatcher', `crew:${ambulance}`, trackingCode ? `incident:${trackingCode}` : null],
+      ['dispatcher', `crew:${ambulance}`, resolvedCode ? `incident:${resolvedCode}` : null],
       'dispatch:assigned',
-      { incidentId: incident, trackingCode, ambulance, dispatchLog: log }
+      { incidentId: incident, trackingCode: resolvedCode, ambulance, dispatchLog: log }
     );
 
     return res.status(201).json(log);
@@ -113,12 +149,29 @@ const reassignAmbulance = async (req, res) => {
       reason: reason || 'Traffic delay reassignment',
     });
 
+    // Free old ambulance, dispatch new ambulance, and update incident
+    await Ambulance.findByIdAndUpdate(previousAmbulance, {
+      status: 'Available',
+      isTrafficDelayed: false,
+    });
+    await Ambulance.findByIdAndUpdate(ambulance, {
+      status: 'Dispatched',
+      isTrafficDelayed: false,
+    });
+    const updatedIncident = await Incident.findByIdAndUpdate(
+      incident,
+      { assignedAmbulance: ambulance },
+      { new: true }
+    );
+
+    const resolvedCode = trackingCode || updatedIncident?.trackingCode || null;
+
     emitToRooms(
       [
         'dispatcher',
         `crew:${previousAmbulance}`,
         `crew:${ambulance}`,
-        trackingCode ? `incident:${trackingCode}` : null,
+        resolvedCode ? `incident:${resolvedCode}` : null,
       ],
       'dispatch:reassigned',
       {
@@ -149,7 +202,6 @@ const updateLog = async (req, res) => {
     if (actionType !== undefined) log.actionType = actionType;
     if (reason !== undefined) log.reason = reason;
 
-    // Using save() so the pre('save') hook recalculates responseTimeSeconds
     const updated = await log.save();
     return res.status(200).json(updated);
   } catch (err) {
@@ -173,6 +225,7 @@ const deleteLog = async (req, res) => {
 module.exports = {
   getAllLogs,
   getDispatchStats,
+  suggestNearestAmbulance,
   getLogById,
   assignAmbulance,
   reassignAmbulance,

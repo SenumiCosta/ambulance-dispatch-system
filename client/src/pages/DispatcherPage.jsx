@@ -1,74 +1,85 @@
-import { useEffect, useState, useCallback } from 'react';
-import api from '../services/api';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import socket from '../services/socket';
 import LiveMap from '../components/LiveMap';
+import api, { asRole } from '../services/api';
 
-// Fallback demo markers until Member 1 (Incidents) & Member 2 (Ambulances) merge
-const SAMPLE_MARKERS = [
-  { id: 'amb-1', lat: 6.9147, lng: 79.8778, label: 'Ambulance WP-NA-1990 (Available)' },
-  { id: 'amb-2', lat: 6.8916, lng: 79.8565, label: 'Ambulance WP-NB-2045 (Available)' },
-  { id: 'inc-1', lat: 6.9344, lng: 79.8428, label: 'Incident EMG-1001 — Cardiac (Pending)' },
-];
+
+// Temporary valid 24-hex ObjectId for dispatcher until JWT login provides user._id
+const TEMP_DISPATCHER_ID = '000000000000000000000001';
 
 function DispatcherPage() {
+  const [incidents, setIncidents] = useState([]);
+  const [ambulances, setAmbulances] = useState([]);
+  const [hospitals, setHospitals] = useState([]);
   const [logs, setLogs] = useState([]);
   const [stats, setStats] = useState({
     totalDispatches: 0,
     totalReassignments: 0,
     avgResponseTimeSeconds: 0,
   });
-  const [markers, setMarkers] = useState(SAMPLE_MARKERS);
   const [alerts, setAlerts] = useState([]);
+  const [nearestInfo, setNearestInfo] = useState(null);
   const [error, setError] = useState('');
 
   // Assign / Re-assign form state
   const [mode, setMode] = useState('assign');
-  const [incidentId, setIncidentId] = useState('');
-  const [ambulanceId, setAmbulanceId] = useState('');
+  const [selectedIncidentId, setSelectedIncidentId] = useState('');
+  const [selectedAmbulanceId, setSelectedAmbulanceId] = useState('');
   const [previousAmbulanceId, setPreviousAmbulanceId] = useState('');
-  const [dispatcherId, setDispatcherId] = useState('');
-  const [trackingCode, setTrackingCode] = useState('');
   const [reason, setReason] = useState('Nearest available unit');
 
-  const fetchDispatchData = useCallback(async () => {
+  const fetchAllData = useCallback(async () => {
     try {
-      const [logsRes, statsRes] = await Promise.all([
-        api.get('/dispatch-logs'),
-        api.get('/dispatch-logs/stats'),
+      const [incRes, ambRes, hospRes, logsRes, statsRes] = await Promise.all([
+        api.get('/api/incidents', asRole('dispatcher')),
+        api.get('/api/ambulances', asRole('dispatcher')),
+        api.get('/api/hospitals'),
+        api.get('/api/dispatch-logs'),
+        api.get('/api/dispatch-logs/stats'),
       ]);
+      setIncidents(incRes.data);
+      setAmbulances(ambRes.data);
+      setHospitals(hospRes.data);
       setLogs(logsRes.data);
       setStats(statsRes.data);
       setError('');
     } catch {
-      setError('Backend API not reachable (start server + MongoDB to load live logs).');
+      setError('Backend API not reachable (start server + MongoDB to load live data).');
     }
   }, []);
 
   useEffect(() => {
     let active = true;
 
-    Promise.all([api.get('/dispatch-logs'), api.get('/dispatch-logs/stats')])
-      .then(([logsRes, statsRes]) => {
+    Promise.all([
+      api.get('/api/incidents', asRole('dispatcher')),
+      api.get('/api/ambulances', asRole('dispatcher')),
+      api.get('/api/hospitals'),
+      api.get('/api/dispatch-logs'),
+      api.get('/api/dispatch-logs/stats'),
+    ])
+      .then(([incRes, ambRes, hospRes, logsRes, statsRes]) => {
         if (!active) return;
+        setIncidents(incRes.data);
+        setAmbulances(ambRes.data);
+        setHospitals(hospRes.data);
         setLogs(logsRes.data);
         setStats(statsRes.data);
         setError('');
       })
       .catch(() => {
         if (!active) return;
-        setError('Backend API not reachable (start server + MongoDB to load live logs).');
+        setError('Backend API not reachable (start server + MongoDB to load live data).');
       });
 
     socket.emit('room:join', 'dispatcher');
 
-    const handleLocation = ({ ambulanceId: id, lat, lng, etaMinutes }) => {
-      setMarkers((prev) => {
-        const filtered = prev.filter((m) => m.id !== id);
-        return [
-          ...filtered,
-          { id, lat, lng, label: `Ambulance ${id} (ETA: ${etaMinutes || '?'} min)` },
-        ];
-      });
+    const handleLocation = ({ ambulanceId: id, lat, lng }) => {
+      setAmbulances((prev) =>
+        prev.map((amb) =>
+          amb._id === id ? { ...amb, currentLocation: { lat, lng } } : amb
+        )
+      );
     };
 
     const handleTrafficDelay = ({
@@ -77,6 +88,11 @@ function DispatcherPage() {
       isDelayed,
       updatedEtaMinutes,
     }) => {
+      setAmbulances((prev) =>
+        prev.map((amb) =>
+          amb._id === id ? { ...amb, isTrafficDelayed: isDelayed } : amb
+        )
+      );
       if (isDelayed) {
         setAlerts((prev) => [
           `Traffic Delay: Ambulance ${id} (Incident ${incId}) — New ETA: ${updatedEtaMinutes} min`,
@@ -85,63 +101,124 @@ function DispatcherPage() {
       }
     };
 
-    const handleIncidentCreated = ({ incident }) => {
-      if (incident?.location) {
-        setMarkers((prev) => [
-          ...prev,
-          {
-            id: incident._id,
-            lat: incident.location.lat,
-            lng: incident.location.lng,
-            label: `NEW Incident ${incident.trackingCode} (${incident.emergencyType})`,
-          },
-        ]);
-      }
-    };
-
     socket.on('ambulance:location', handleLocation);
     socket.on('ambulance:trafficDelay', handleTrafficDelay);
-    socket.on('incident:created', handleIncidentCreated);
-    socket.on('dispatch:assigned', fetchDispatchData);
-    socket.on('dispatch:reassigned', fetchDispatchData);
+    socket.on('ambulance:statusUpdated', fetchAllData);
+    socket.on('incident:created', fetchAllData);
+    socket.on('incident:updated', fetchAllData);
+    socket.on('dispatch:assigned', fetchAllData);
+    socket.on('dispatch:reassigned', fetchAllData);
 
     return () => {
       active = false;
       socket.off('ambulance:location', handleLocation);
       socket.off('ambulance:trafficDelay', handleTrafficDelay);
-      socket.off('incident:created', handleIncidentCreated);
-      socket.off('dispatch:assigned', fetchDispatchData);
-      socket.off('dispatch:reassigned', fetchDispatchData);
+      socket.off('ambulance:statusUpdated', fetchAllData);
+      socket.off('incident:created', fetchAllData);
+      socket.off('incident:updated', fetchAllData);
+      socket.off('dispatch:assigned', fetchAllData);
+      socket.off('dispatch:reassigned', fetchAllData);
     };
-  }, [fetchDispatchData]);
+  }, [fetchAllData]);
+
+  // Combine real Incidents, Ambulances, and Hospitals into map markers
+  const markers = useMemo(() => {
+    const incidentMarkers = incidents
+      .filter((inc) => inc.location && inc.status !== 'Completed' && inc.status !== 'Cancelled')
+      .map((inc) => ({
+        id: `inc-${inc._id}`,
+        lat: inc.location.lat,
+        lng: inc.location.lng,
+        label: `[INCIDENT] ${inc.trackingCode} — ${inc.emergencyType} (${inc.status})`,
+      }));
+
+    const ambulanceMarkers = ambulances
+      .filter((amb) => amb.currentLocation)
+      .map((amb) => ({
+        id: `amb-${amb._id}`,
+        lat: amb.currentLocation.lat,
+        lng: amb.currentLocation.lng,
+        label: `[AMBULANCE] ${amb.vehicleNumber} (${amb.status}${amb.isTrafficDelayed ? ' - TRAFFIC DELAY' : ''})`,
+      }));
+
+    const hospitalMarkers = hospitals
+      .filter((h) => h.location)
+      .map((h) => ({
+        id: `hosp-${h._id}`,
+        lat: h.location.lat,
+        lng: h.location.lng,
+        label: `[HOSPITAL] ${h.name} (ETU: ${h.etuLoadStatus})`,
+      }));
+
+    return [...incidentMarkers, ...ambulanceMarkers, ...hospitalMarkers];
+  }, [incidents, ambulances, hospitals]);
+
+  const activeIncidents = incidents.filter(
+    (inc) => inc.status !== 'Completed' && inc.status !== 'Cancelled'
+  );
+  const availableAmbulances = ambulances.filter((amb) => amb.status === 'Available');
+
+  const handleIncidentSelect = (incId) => {
+    setSelectedIncidentId(incId);
+    setNearestInfo(null);
+    const chosen = incidents.find((i) => i._id === incId);
+    if (chosen?.assignedAmbulance) {
+      setPreviousAmbulanceId(chosen.assignedAmbulance);
+    } else {
+      setPreviousAmbulanceId('');
+    }
+  };
+
+  const handleSuggestNearest = async () => {
+    setError('');
+    setNearestInfo(null);
+    const chosen = incidents.find((i) => i._id === selectedIncidentId);
+    if (!chosen?.location) {
+      setError('Select an incident first to find the nearest available ambulance.');
+      return;
+    }
+
+    try {
+      const res = await api.post('/api/dispatch-logs/nearest', {
+        lat: chosen.location.lat,
+        lng: chosen.location.lng,
+      });
+      setNearestInfo(res.data);
+      setSelectedAmbulanceId(res.data.ambulance._id);
+    } catch (err) {
+      setError(err.response?.data?.message || 'No available ambulances found.');
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    const chosen = incidents.find((i) => i._id === selectedIncidentId);
+
     try {
       if (mode === 'assign') {
-        await api.post('/dispatch-logs/assign', {
-          incident: incidentId,
-          ambulance: ambulanceId,
-          dispatcher: dispatcherId,
-          trackingCode,
+        await api.post('/api/dispatch-logs/assign', {
+          incident: selectedIncidentId,
+          ambulance: selectedAmbulanceId,
+          dispatcher: TEMP_DISPATCHER_ID,
+          trackingCode: chosen?.trackingCode,
           reason,
         });
       } else {
-        await api.post('/dispatch-logs/reassign', {
-          incident: incidentId,
+        await api.post('/api/dispatch-logs/reassign', {
+          incident: selectedIncidentId,
           previousAmbulance: previousAmbulanceId,
-          ambulance: ambulanceId,
-          dispatcher: dispatcherId,
-          trackingCode,
+          ambulance: selectedAmbulanceId,
+          dispatcher: TEMP_DISPATCHER_ID,
+          trackingCode: chosen?.trackingCode,
           reason,
         });
       }
-      setIncidentId('');
-      setAmbulanceId('');
+      setSelectedIncidentId('');
+      setSelectedAmbulanceId('');
       setPreviousAmbulanceId('');
-      setTrackingCode('');
-      fetchDispatchData();
+      setNearestInfo(null);
+      fetchAllData();
     } catch (err) {
       setError(err.response?.data?.message || 'Dispatch action failed');
     }
@@ -149,11 +226,11 @@ function DispatcherPage() {
 
   const handleMarkArrived = async (logId) => {
     try {
-      await api.put(`/dispatch-logs/${logId}`, {
+      await api.put(`/api/dispatch-logs/${logId}`, {
         arrivedOnSceneAt: new Date().toISOString(),
         actionType: 'Completed',
       });
-      fetchDispatchData();
+      fetchAllData();
     } catch {
       setError('Failed to update dispatch log');
     }
@@ -161,8 +238,8 @@ function DispatcherPage() {
 
   const handleDelete = async (logId) => {
     try {
-      await api.delete(`/dispatch-logs/${logId}`);
-      fetchDispatchData();
+      await api.delete(`/api/dispatch-logs/${logId}`);
+      fetchAllData();
     } catch {
       setError('Failed to delete dispatch log');
     }
@@ -181,10 +258,13 @@ function DispatcherPage() {
       {/* Live Stats Row */}
       <div style={{ display: 'flex', gap: '16px', marginBottom: '16px', flexWrap: 'wrap' }}>
         <div style={{ border: '1px solid #ccc', padding: '12px 16px', borderRadius: '6px', flex: 1 }}>
-          <strong>Total Dispatches:</strong> {stats.totalDispatches}
+          <strong>Active Incidents:</strong> {activeIncidents.length}
         </div>
         <div style={{ border: '1px solid #ccc', padding: '12px 16px', borderRadius: '6px', flex: 1 }}>
-          <strong>Re-assignments:</strong> {stats.totalReassignments}
+          <strong>Available Ambulances:</strong> {availableAmbulances.length} / {ambulances.length}
+        </div>
+        <div style={{ border: '1px solid #ccc', padding: '12px 16px', borderRadius: '6px', flex: 1 }}>
+          <strong>Total Dispatches:</strong> {stats.totalDispatches} (Re-assigned: {stats.totalReassignments})
         </div>
         <div style={{ border: '1px solid #ccc', padding: '12px 16px', borderRadius: '6px', flex: 1 }}>
           <strong>Avg Response Time:</strong> {stats.avgResponseTimeSeconds}s
@@ -205,54 +285,73 @@ function DispatcherPage() {
 
       {/* Live Map */}
       <div style={{ marginBottom: '20px' }}>
-        <LiveMap markers={markers} height="380px" />
+        <LiveMap markers={markers} height="400px" />
       </div>
 
-      {/* Assign / Re-assign Form */}
+      {/* Assign / Re-assign Panel */}
       <div style={{ border: '1px solid #ccc', padding: '16px', borderRadius: '6px', marginBottom: '20px' }}>
         <h3>{mode === 'assign' ? 'Assign Ambulance' : 'Re-assign Ambulance'}</h3>
         <div style={{ marginBottom: '10px', display: 'flex', gap: '8px' }}>
-          <button type="button" onClick={() => setMode('assign')}>Assign Mode</button>
-          <button type="button" onClick={() => setMode('reassign')}>Re-assign Mode</button>
+          <button type="button" onClick={() => { setMode('assign'); setReason('Nearest available unit'); }}>
+            Assign Mode
+          </button>
+          <button type="button" onClick={() => { setMode('reassign'); setReason('Traffic delay reassignment'); }}>
+            Re-assign Mode
+          </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '8px', maxWidth: '480px' }}>
-          <input
-            placeholder="Incident ObjectId"
-            value={incidentId}
-            onChange={(e) => setIncidentId(e.target.value)}
+        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '10px', maxWidth: '520px' }}>
+          <select
+            value={selectedIncidentId}
+            onChange={(e) => handleIncidentSelect(e.target.value)}
             required
-          />
+          >
+            <option value="">-- Select Active Incident --</option>
+            {activeIncidents.map((inc) => (
+              <option key={inc._id} value={inc._id}>
+                {inc.trackingCode} — {inc.emergencyType} ({inc.priority}) [{inc.status}]
+              </option>
+            ))}
+          </select>
+
+          <button type="button" onClick={handleSuggestNearest}>
+            Suggest Nearest Available Ambulance
+          </button>
+
+          {nearestInfo && (
+            <div style={{ padding: '8px', background: '#dcfce7', borderRadius: '4px', fontSize: '0.9rem' }}>
+              Recommended: <strong>{nearestInfo.ambulance.vehicleNumber}</strong> — {nearestInfo.distanceKm} km away (ETA ~{nearestInfo.etaMinutes} min)
+            </div>
+          )}
+
           {mode === 'reassign' && (
             <input
-              placeholder="Previous Ambulance ObjectId"
+              placeholder="Previous Ambulance ID (auto-filled when incident selected)"
               value={previousAmbulanceId}
               onChange={(e) => setPreviousAmbulanceId(e.target.value)}
               required
             />
           )}
-          <input
-            placeholder="Ambulance ObjectId"
-            value={ambulanceId}
-            onChange={(e) => setAmbulanceId(e.target.value)}
+
+          <select
+            value={selectedAmbulanceId}
+            onChange={(e) => setSelectedAmbulanceId(e.target.value)}
             required
-          />
-          <input
-            placeholder="Dispatcher ObjectId"
-            value={dispatcherId}
-            onChange={(e) => setDispatcherId(e.target.value)}
-            required
-          />
-          <input
-            placeholder="Tracking Code (e.g. EMG-1001)"
-            value={trackingCode}
-            onChange={(e) => setTrackingCode(e.target.value)}
-          />
+          >
+            <option value="">-- Select Available Ambulance --</option>
+            {availableAmbulances.map((amb) => (
+              <option key={amb._id} value={amb._id}>
+                {amb.vehicleNumber} ({amb.status})
+              </option>
+            ))}
+          </select>
+
           <input
             placeholder="Reason"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
+
           <button type="submit">
             {mode === 'assign' ? 'Dispatch Ambulance' : 'Confirm Re-assignment'}
           </button>
