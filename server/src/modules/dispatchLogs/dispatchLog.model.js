@@ -55,12 +55,11 @@ const dispatchLogSchema = new mongoose.Schema(
 );
 
 // Auto-calculate responseTimeSeconds whenever arrivedOnSceneAt is set
-dispatchLogSchema.pre('save', function calculateResponseTime(next) {
+dispatchLogSchema.pre('save', function calculateResponseTime() {
   if (this.dispatchedAt && this.arrivedOnSceneAt) {
     const diffMs = this.arrivedOnSceneAt.getTime() - this.dispatchedAt.getTime();
     this.responseTimeSeconds = Math.max(0, Math.round(diffMs / 1000));
   }
-  next();
 });
 
 module.exports = mongoose.model('DispatchLog', dispatchLogSchema);
