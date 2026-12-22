@@ -1,10 +1,9 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import api from '../services/api';
 import socket from '../services/socket';
 import LiveMap from '../components/LiveMap';
+import api, { asRole } from '../services/api';
 
-// Temporary header until Member 3 merges real JWT Auth
-const DISPATCHER_HEADERS = { headers: { 'x-mock-role': 'dispatcher' } };
+
 // Temporary valid 24-hex ObjectId for dispatcher until JWT login provides user._id
 const TEMP_DISPATCHER_ID = '000000000000000000000001';
 
@@ -32,11 +31,11 @@ function DispatcherPage() {
   const fetchAllData = useCallback(async () => {
     try {
       const [incRes, ambRes, hospRes, logsRes, statsRes] = await Promise.all([
-        api.get('/incidents', DISPATCHER_HEADERS),
-        api.get('/ambulances', DISPATCHER_HEADERS),
-        api.get('/hospitals'),
-        api.get('/dispatch-logs'),
-        api.get('/dispatch-logs/stats'),
+        api.get('/api/incidents', asRole('dispatcher')),
+        api.get('/api/ambulances', asRole('dispatcher')),
+        api.get('/api/hospitals'),
+        api.get('/api/dispatch-logs'),
+        api.get('/api/dispatch-logs/stats'),
       ]);
       setIncidents(incRes.data);
       setAmbulances(ambRes.data);
@@ -53,11 +52,11 @@ function DispatcherPage() {
     let active = true;
 
     Promise.all([
-      api.get('/incidents', DISPATCHER_HEADERS),
-      api.get('/ambulances', DISPATCHER_HEADERS),
-      api.get('/hospitals'),
-      api.get('/dispatch-logs'),
-      api.get('/dispatch-logs/stats'),
+      api.get('/api/incidents', asRole('dispatcher')),
+      api.get('/api/ambulances', asRole('dispatcher')),
+      api.get('/api/hospitals'),
+      api.get('/api/dispatch-logs'),
+      api.get('/api/dispatch-logs/stats'),
     ])
       .then(([incRes, ambRes, hospRes, logsRes, statsRes]) => {
         if (!active) return;
@@ -180,7 +179,7 @@ function DispatcherPage() {
     }
 
     try {
-      const res = await api.post('/dispatch-logs/nearest', {
+      const res = await api.post('/api/dispatch-logs/nearest', {
         lat: chosen.location.lat,
         lng: chosen.location.lng,
       });
@@ -198,7 +197,7 @@ function DispatcherPage() {
 
     try {
       if (mode === 'assign') {
-        await api.post('/dispatch-logs/assign', {
+        await api.post('/api/dispatch-logs/assign', {
           incident: selectedIncidentId,
           ambulance: selectedAmbulanceId,
           dispatcher: TEMP_DISPATCHER_ID,
@@ -206,7 +205,7 @@ function DispatcherPage() {
           reason,
         });
       } else {
-        await api.post('/dispatch-logs/reassign', {
+        await api.post('/api/dispatch-logs/reassign', {
           incident: selectedIncidentId,
           previousAmbulance: previousAmbulanceId,
           ambulance: selectedAmbulanceId,
@@ -227,7 +226,7 @@ function DispatcherPage() {
 
   const handleMarkArrived = async (logId) => {
     try {
-      await api.put(`/dispatch-logs/${logId}`, {
+      await api.put(`/api/dispatch-logs/${logId}`, {
         arrivedOnSceneAt: new Date().toISOString(),
         actionType: 'Completed',
       });
@@ -239,7 +238,7 @@ function DispatcherPage() {
 
   const handleDelete = async (logId) => {
     try {
-      await api.delete(`/dispatch-logs/${logId}`);
+      await api.delete(`/api/dispatch-logs/${logId}`);
       fetchAllData();
     } catch {
       setError('Failed to delete dispatch log');
