@@ -1,5 +1,6 @@
 const { Server } = require('socket.io');
 const { registerAmbulanceSocket } = require('../modules/ambulances/ambulance.socket');
+const { registerIncidentSocket } = require('../modules/incidents/incident.socket');
 
 let io;
 
@@ -20,6 +21,7 @@ const initSocket = (httpServer) => {
     });
 
     registerAmbulanceSocket(io, socket);
+    registerIncidentSocket(io, socket);
 
     socket.on('disconnect', () => {
       console.log(`Socket disconnected: ${socket.id}`);
