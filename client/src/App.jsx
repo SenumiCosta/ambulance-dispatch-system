@@ -1,38 +1,33 @@
-import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
-import LiveMap from './components/LiveMap';
+import { Routes, Route, useLocation } from 'react-router-dom';
+import CallerPage from './pages/CallerPage';
+import TrackPage from './pages/TrackPage';
+import CrewDashboard from './pages/CrewDashboard';
+import AdminFleet from './pages/AdminFleet';
+import DispatcherPage from './pages/DispatcherPage';
+import HospitalPortal from './pages/HospitalPortal';
 
-function PlaceholderPage({ title, subtitle }) {
+import AdminHospitals from './pages/AdminHospitals';
+import StaffNav from './components/StaffNav';
+
+// Public pages for callers. They have their own header, so the staff links stay off them.
+const isCallerPage = (path) => path === '/' || path === '/track' || path.startsWith('/track/');
+
+export default function App() {
+  const { pathname } = useLocation();
   return (
-    <div style={{ padding: '20px', fontFamily: 'sans-serif' }}>
-      <h2>{title}</h2>
-      <p>{subtitle}</p>
-      <LiveMap />
-    </div>
-  );
-}
-
-function App() {
-  return (
-    <BrowserRouter>
-      <nav style={{ display: 'flex', gap: '16px', padding: '12px 20px', background: '#1e293b', color: '#fff' }}>
-        <Link to="/" style={{ color: '#fff' }}>Caller (Emergency)</Link>
-        <Link to="/login" style={{ color: '#fff' }}>Staff Login</Link>
-        <Link to="/dispatcher" style={{ color: '#fff' }}>Dispatcher</Link>
-        <Link to="/crew" style={{ color: '#fff' }}>Ambulance Crew</Link>
-        <Link to="/hospital" style={{ color: '#fff' }}>Hospital ETU</Link>
-        <Link to="/admin" style={{ color: '#fff' }}>Admin</Link>
-      </nav>
-
+    <>
+      {!isCallerPage(pathname) && <StaffNav />}
       <Routes>
-        <Route path="/" element={<PlaceholderPage title="Emergency Request & Live Tracker" subtitle="Member 1 (Incidents + Caller UI)" />} />
-        <Route path="/login" element={<PlaceholderPage title="Staff Login" subtitle="Member 3 (Staff-Only Auth & RBAC)" />} />
-        <Route path="/dispatcher" element={<PlaceholderPage title="Dispatcher Control Room" subtitle="Member 6 (Dispatch Logs + Control Room)" />} />
-        <Route path="/crew" element={<PlaceholderPage title="Ambulance Crew Dashboard" subtitle="Member 2 (Ambulances) & Member 5 (Patient Vitals)" />} />
-        <Route path="/hospital" element={<PlaceholderPage title="Hospital Staff Portal (ETU)" subtitle="Member 4 (Hospitals) & Member 5 (Handover Vitals)" />} />
-        <Route path="/admin" element={<PlaceholderPage title="Admin Dashboard" subtitle="Fleet, Crew & Hospital Management" />} />
+        <Route path="/" element={<CallerPage />} />
+        <Route path="/track" element={<TrackPage />} />
+        <Route path="/track/:trackingCode" element={<TrackPage />} />
+        <Route path="/dispatcher" element={<DispatcherPage />} />
+        <Route path="/crew" element={<CrewDashboard />} />
+        <Route path="/admin/fleet" element={<AdminFleet />} />
+        <Route path="/hospital" element={<HospitalPortal />} />
+
+        <Route path="/admin/hospitals" element={<AdminHospitals />} />
       </Routes>
-    </BrowserRouter>
+    </>
   );
 }
-
-export default App;
