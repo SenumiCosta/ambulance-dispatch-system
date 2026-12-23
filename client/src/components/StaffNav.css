@@ -1,0 +1,12 @@
+@import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap');
+
+.staffnav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 20px; background: #111a2b; border-bottom: 1px solid #22304a;
+  font: 600 15px/1.4 'Figtree Variable', 'Figtree', sans-serif; letter-spacing: 0; }
+.staffnav a { color: #8d9db5; text-decoration: none; padding: 7px 14px; border: 1px solid transparent; border-radius: 8px; }
+.staffnav a:hover { color: #e7edf6; background: #0e1726; }
+.staffnav a:focus-visible { outline: 3px solid #7fb0ff; outline-offset: 2px; }
+.staffnav-links { display: flex; flex-wrap: wrap; gap: 4px; }
+.staffnav-links a.active { color: #e7edf6; background: #0e1726; border-color: #2e3e5c; }
+.staffnav .staffnav-brand { display: flex; align-items: center; gap: 10px; padding: 0; color: #e7edf6; font-size: 17px; font-weight: 800; background: none; }
+.staffnav-brand span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #dc2626; color: #fff; }
