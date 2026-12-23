@@ -4,6 +4,8 @@ import TrackPage from './pages/TrackPage';
 import CrewDashboard from './pages/CrewDashboard';
 import AdminFleet from './pages/AdminFleet';
 import DispatcherPage from './pages/DispatcherPage';
+import HospitalPortal from './pages/HospitalPortal';
+
 import AdminHospitals from './pages/AdminHospitals';
 import StaffNav from './components/StaffNav';
 
@@ -22,6 +24,8 @@ export default function App() {
         <Route path="/dispatcher" element={<DispatcherPage />} />
         <Route path="/crew" element={<CrewDashboard />} />
         <Route path="/admin/fleet" element={<AdminFleet />} />
+        <Route path="/hospital" element={<HospitalPortal />} />
+
         <Route path="/admin/hospitals" element={<AdminHospitals />} />
       </Routes>
     </>
