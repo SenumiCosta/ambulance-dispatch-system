@@ -17,6 +17,8 @@ services:
       MONGO_URI: mongodb://mongodb:27017/ambulance_dispatch
       JWT_SECRET: dev_jwt_secret_change_in_prod
       CLIENT_URL: http://localhost:3000
+      ADMIN_EMAIL: admin@ambulance.lk
+      ADMIN_PASSWORD: admin12345
     depends_on:
       - mongodb
 
