@@ -1,12 +1,141 @@
 @import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap');
 
-.staffnav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 10px 20px; background: #111a2b; border-bottom: 1px solid #22304a;
-  font: 600 15px/1.4 'Figtree Variable', 'Figtree', sans-serif; letter-spacing: 0; }
-.staffnav a { color: #8d9db5; text-decoration: none; padding: 7px 14px; border: 1px solid transparent; border-radius: 8px; }
-.staffnav a:hover { color: #e7edf6; background: #0e1726; }
-.staffnav a:focus-visible { outline: 3px solid #7fb0ff; outline-offset: 2px; }
-.staffnav-links { display: flex; flex-wrap: wrap; gap: 4px; }
-.staffnav-links a.active { color: #e7edf6; background: #0e1726; border-color: #2e3e5c; }
-.staffnav .staffnav-brand { display: flex; align-items: center; gap: 10px; padding: 0; color: #e7edf6; font-size: 17px; font-weight: 800; background: none; }
-.staffnav-brand span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #dc2626; color: #fff; }
+/* Staff header - same palette as the dispatcher, hospital and caller pages */
+.staffnav {
+  position: sticky;
+  top: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 64px;
+  padding: 10px 24px;
+  background: #0d1526;
+  border-bottom: 1px solid #22304a;
+  font: 600 14px/1.4 'Figtree Variable', 'Figtree', sans-serif;
+  letter-spacing: 0;
+}
+
+/* Brand block (also used on the login page) */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #e7edf6;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #dc2626;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+}
+
+.brand-text b {
+  display: block;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.brand-text small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: #8d9db5;
+}
+
+.staffnav-links {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.staffnav-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #8d9db5;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.staffnav-links a:hover {
+  color: #e7edf6;
+  background: #111a2b;
+}
+
+.staffnav-links a.active {
+  color: #e7edf6;
+  background: #111a2b;
+  border-color: #2e3e5c;
+}
+
+.staffnav-links a.active svg {
+  color: #4ade80;
+}
+
+.staffnav a:focus-visible,
+.staffnav button:focus-visible {
+  outline: 3px solid #7fb0ff;
+  outline-offset: 2px;
+}
+
+.staffnav-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.staffnav .status-pill.offline {
+  border-color: rgba(220, 38, 38, 0.5);
+  background: rgba(220, 38, 38, 0.08);
+  color: #fca5a5;
+}
+
+.staffnav-divider {
+  width: 1px;
+  height: 28px;
+  background: #22304a;
+}
+
+.staffnav-user {
+  text-align: right;
+  line-height: 1.25;
+}
+
+.staffnav-user b {
+  display: block;
+  color: #e7edf6;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.staffnav-user span {
+  font-size: 12px;
+  font-weight: 500;
+  color: #8d9db5;
+}
+
+.staffnav .staffnav-login {
+  color: #052e16;
+}
+
+@media (max-width: 1100px) {
+  .staffnav-user,
+  .staffnav-divider,
+  .brand-text small {
+    display: none;
+  }
+}
